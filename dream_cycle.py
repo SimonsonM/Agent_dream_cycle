@@ -18,10 +18,8 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
-import tempfile
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -33,7 +31,6 @@ import requests
 import policy
 import replay_eval
 import math
-import uuid
 import xml.etree.ElementTree as ET
 try:
     import chromadb

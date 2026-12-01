@@ -3,7 +3,6 @@
 Unit tests for plugin_system.py
 """
 
-import json
 import os
 import tempfile
 import unittest
@@ -16,7 +15,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plugin_system import (
     ResearchTrackPlugin, 
-    AgentPlugin, 
     PluginManager,
     ExampleAITrackPlugin,
     ExampleSecurityTrackPlugin

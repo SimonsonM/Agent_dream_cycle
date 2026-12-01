@@ -14,7 +14,7 @@ from unittest.mock import patch, mock_open
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from perf_log import get_log_file, log_event, AGENT_NAMES, BASE_DIR
+from perf_log import get_log_file, log_event
 
 
 class TestPerfLog(unittest.TestCase):

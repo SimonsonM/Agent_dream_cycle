@@ -330,4 +330,4 @@ MIT
 
 ---
 
-*Built by [Mike Simonson](https://linkedin.com/in/simonsonmba)*
+*Built by [SimonsonM](https://github.com/SimonsonM)*

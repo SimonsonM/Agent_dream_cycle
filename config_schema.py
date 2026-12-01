@@ -1,7 +1,7 @@
 """
 Configuration schema validation for Dream Cycle agents
 """
-from typing import Dict, List, TypedDict, NotRequired
+from typing import Dict, List, TypedDict
 import jsonschema
 from jsonschema import validate
 

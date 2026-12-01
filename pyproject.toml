@@ -8,9 +8,15 @@ version = "1.0.0"
 description = "An autonomous nightly research agent that scans AI research, reflects on its own performance, and stages self-improvements"
 readme = "README.md"
 requires-python = ">=3.10"
+dependencies = [
+    "anthropic>=0.18.0",
+    "requests>=2.28.0",
+    "PyYAML>=6.0",
+    "jsonschema>=4.0",
+]
 license = {text = "MIT"}
 authors = [
-    {name = "Mike Simonson", email = "mike@example.com"}
+    {name = "SimonsonM", email = "51806894+SimonsonM@users.noreply.github.com"}
 ]
 keywords = ["ai", "research", "agent", "automation", "self-improvement"]
 classifiers = [
@@ -42,11 +48,4 @@ dev = [
     "black",
     "flake8",
     "mypy",
-]
-
-dependencies = [
-    "anthropic>=0.18.0",
-    "requests>=2.28.0",
-    "PyYAML>=6.0",
-    "jsonschema>=4.0",
 ]
