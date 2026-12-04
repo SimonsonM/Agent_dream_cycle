@@ -116,7 +116,7 @@ def sanitize_llm_input(text: str, token_budget: int = 2000) -> str:
             hit = True
             cleaned = new
     if hit:
-        print(f"[injection-defense] Stripped injection pattern(s) from input", flush=True)
+        print("[injection-defense] Stripped injection pattern(s) from input", flush=True)
     return cleaned[:char_budget].strip()
 
 
@@ -606,9 +606,14 @@ def pull_ollama_model(model_name: str) -> bool:
         return False
 
 def select_local_model() -> str:
-    """Interactively pick an installed Ollama model or pull a new one."""
-    print("\n── Local Model Selection ──────────────────────────────────────")
+    """Pick an installed Ollama model. Asks only when a person is at the terminal."""
     available = list_ollama_models()
+    if not sys.stdin.isatty():
+        preferred = [m for m in available if m.startswith("qwen")]
+        choice = (preferred or available or ["qwen2.5:7b"])[0]
+        log(f"No terminal attached, using local model {choice}. Run once by hand to pick another.")
+        return choice
+    print("\n── Local Model Selection ──────────────────────────────────────")
 
     options = available + ["Pull a different model"]
     for i, opt in enumerate(options, 1):
@@ -625,8 +630,10 @@ def select_local_model() -> str:
                 break
             else:
                 print(f"  Enter a number between 1 and {len(options)}")
-        except (ValueError, EOFError):
+        except ValueError:
             print("  Enter a number")
+        except EOFError:
+            return (available or ["qwen2.5:7b"])[0]
 
     # Pull path
     model_name = input("Model name to pull (e.g. qwen2.5:7b): ").strip()
@@ -638,6 +645,9 @@ def select_local_model() -> str:
 # ── Agent setup ───────────────────────────────────────────────────────────────
 
 def configure_agent(agent_name: str, profile: dict) -> dict:
+    if not sys.stdin.isatty():
+        log(f"No terminal attached, using default repos for {agent_name}. Use --reconfigure by hand to change them.")
+        return {"github_repos": list(profile["default_github_repos"])}
     print(f"\n── Configuring {profile['name']} ─────────────────────────────")
     print(f"Tracks: {', '.join(profile['tracks'])}\n")
     print("Default GitHub repos to watch for releases:")
@@ -725,18 +735,23 @@ def _github_headers() -> dict:
 
 def fetch_arxiv(query: str, max_results: int = 10) -> list[dict]:
     try:
-        r    = requests.get("http://export.arxiv.org/api/query",
+        r    = requests.get("https://export.arxiv.org/api/query",
                             params={"search_query": query, "max_results": max_results,
                                     "sortBy": "submittedDate"}, timeout=30)
+        r.raise_for_status()
         root = ET.fromstring(r.text)
         ns   = {"atom": "http://www.w3.org/2005/Atom"}
         results = []
         for entry in root.findall("atom:entry", ns):
+            if any(entry.find(f"atom:{tag}", ns) is None or entry.find(f"atom:{tag}", ns).text is None
+                   for tag in ("id", "title", "summary")):
+                continue  # one malformed entry shouldn't drop the whole batch
             id_text  = entry.find("atom:id", ns).text.strip()
             arxiv_id = id_text.split("/abs/")[-1] if "/abs/" in id_text else id_text
             authors  = [
                 a.find("atom:name", ns).text.strip()
                 for a in entry.findall("atom:author", ns)
+                if a.find("atom:name", ns) is not None and a.find("atom:name", ns).text
             ]
             results.append({
                 "title":    entry.find("atom:title",   ns).text.strip(),
@@ -2094,7 +2109,7 @@ def phase_experimentation(profile: dict, scan: dict, reflect: dict, research: di
             "success_metrics": _define_success_metrics(change, profile),
             "risk_level": "low",  # Experiments are designed to be safe
             "estimated_duration": "5-15 minutes",
-            "rollback_plan": f"Revert to baseline if experiment shows negative impact"
+            "rollback_plan": "Revert to baseline if experiment shows negative impact"
         }
         experiments.append(experiment)
     
@@ -2496,15 +2511,16 @@ def main():
         return
 
     def _manifest_to_profile(manifest: dict) -> dict:
+        base_name = {"research": "ai_research"}.get(manifest["type"], manifest["type"])
+        base = AGENT_PROFILES.get(base_name, AGENT_PROFILES["ai_research"])
+        targets = set(manifest["scan_targets"])
         return {
-            "name":                   manifest["name"],
-            "tracks":                 [f"Custom: {manifest['type']}"],
-            "arxiv_queries":          [],
-            "default_github_repos":   [],
-            "fetch_cves":             False,
-            "fetch_github_trending":  False,
-            "github_trending_query":  manifest.get("type", "ai agent machine-learning"),
-            "context": f"Custom agent targeting: {', '.join(manifest['scan_targets'][:3])}...",
+            **base,
+            "name":                  manifest["name"],
+            "arxiv_queries":         base.get("arxiv_queries", []) if "arxiv" in targets else [],
+            "default_github_repos":  base.get("default_github_repos", []) if "github_releases" in targets else [],
+            "fetch_cves":            "cves" in targets,
+            "fetch_github_trending": "github_trending" in targets,
         }
 
     def _plugin_to_profile(plugin) -> dict:
@@ -2548,25 +2564,9 @@ def main():
                 print(f"Error: Unknown agent '{agent_name}'. Use --list-agents to see available agents.")
                 return
     else:
-        # No agent specified — check manifest agents, then plugins, then fall back to default
-        discovered_agents = load_agent_manifests()
-        if discovered_agents:
-            agent_id, manifest = next(iter(discovered_agents.items()))
-            agent_name = agent_id
-            profile = _manifest_to_profile(manifest)
-        elif PLUGINS_AVAILABLE:
-            pm = PluginManager()
-            pm.load_plugins()
-            plugin_names = pm.list_agent_plugins()
-            if plugin_names:
-                agent_name = plugin_names[0]
-                profile = _plugin_to_profile(pm.get_agent_plugin(agent_name))
-            else:
-                agent_name = "ai_research"
-                profile = AGENT_PROFILES[agent_name]
-        else:
-            agent_name = "ai_research"
-            profile = AGENT_PROFILES[agent_name]
+        # No --agent: always the documented default. Manifest and plugin agents run by name.
+        agent_name = "ai_research"
+        profile = AGENT_PROFILES[agent_name]
     dirs       = get_agent_dirs(agent_name)
     date_str   = datetime.now().strftime("%Y-%m-%d")
     run_id     = f"{agent_name}_{date_str}_{datetime.now().strftime('%H%M%S')}"
@@ -2585,14 +2585,16 @@ def main():
 
     if not config.get("global", {}).get("local_model"):
         config.setdefault("global", {})["local_model"] = select_local_model()
-        save_config(config)
+        if not dry_run:
+            save_config(config)
     LOCAL_MODEL = config["global"]["local_model"]
 
     agent_cfg = get_agent_config(config, agent_name)
     if not agent_cfg or args.reconfigure:
         agent_cfg = configure_agent(agent_name, profile)
         config    = set_agent_config(config, agent_name, agent_cfg)
-        save_config(config)
+        if not dry_run:
+            save_config(config)
 
     ucb1_c      = float(config.get("global", {}).get("ucb1_c", UCB1_C_DEFAULT))
     bridge_prob = float(
@@ -2607,7 +2609,8 @@ def main():
     seen_cache = load_seen_cache(dirs["seen_cache"])
 
     # Register this run in ChromaDB before phases start; stats updated after completion
-    register_run_node(run_id, agent_name, date_str)
+    if not dry_run:
+        register_run_node(run_id, agent_name, date_str)
 
     # UCB1 context-parent selection (or sequential fallback with --disable-ucb1)
     # bridge_probability injects one cross-domain parent slot (Feature 4)
@@ -2629,7 +2632,8 @@ def main():
                       save_replay=not dry_run)
     if not scan.get("top_findings"):
         HEALTH.note("degraded", "scan returned no findings")
-    save_seen_cache(dirs["seen_cache"], seen_cache)
+    if not dry_run:
+        save_seen_cache(dirs["seen_cache"], seen_cache)
 
     HEALTH.begin("reflect")
     reflect  = phase_reflect(profile, dirs)
@@ -2659,7 +2663,7 @@ def main():
         for lesson in lessons:
             if lesson.get("recommendation") == "supersede":
                 cid = lesson.get("conflicting_lesson_id")
-                if cid:
+                if cid and not dry_run:
                     mark_lesson_superseded(cid)
 
     if not dry_run:

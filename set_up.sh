@@ -11,7 +11,7 @@ echo "=== Dream Cycle Setup ==="
 
 # ── Dependencies ───────────────────────────────────────────────────────────────
 echo "[1/4] Installing Python dependencies..."
-pip install anthropic requests --break-system-packages --quiet
+pip install anthropic requests pyyaml jsonschema python-dotenv chromadb --break-system-packages --quiet
 
 # ── Directories ────────────────────────────────────────────────────────────────
 echo "[2/4] Creating directories..."
@@ -23,9 +23,12 @@ done
 
 # ── Copy scripts ───────────────────────────────────────────────────────────────
 echo "[3/4] Installing scripts to $DREAM_DIR..."
-cp "$SCRIPT_DIR/dream_cycle.py" "$DREAM_DIR/"
-cp "$SCRIPT_DIR/build_job.py"   "$DREAM_DIR/"
-cp "$SCRIPT_DIR/perf_log.py"    "$DREAM_DIR/"
+# dream_cycle.py imports the other modules, so copy all of them.
+cp "$SCRIPT_DIR"/*.py "$DREAM_DIR/"
+mkdir -p "$DREAM_DIR/agents"
+cp -n "$SCRIPT_DIR"/agents/*.json "$DREAM_DIR/agents/" 2>/dev/null || true
+cp -n "$SCRIPT_DIR/config.yaml" "$DREAM_DIR/" 2>/dev/null || true
+[ -f "$SCRIPT_DIR/.env" ] && cp -n "$SCRIPT_DIR/.env" "$DREAM_DIR/"
 chmod +x "$DREAM_DIR/dream_cycle.py"
 chmod +x "$DREAM_DIR/build_job.py"
 chmod +x "$DREAM_DIR/perf_log.py"
@@ -51,7 +54,9 @@ rm "$TEMP_CRON"
 echo ""
 echo "=== Setup Complete ==="
 echo ""
-echo "Available agents:  security | marketing | programming | ai_research"
+echo "Put ANTHROPIC_API_KEY in $DREAM_DIR/.env, then run one agent by hand once to pick a local model."
+echo ""
+echo "Available agents:  security | marketing | programming | ai_research | mcp"
 echo ""
 echo "Run an agent:"
 echo "  python3 ~/dream-cycle/dream_cycle.py --agent security"

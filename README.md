@@ -201,12 +201,12 @@ pip install pytest                      # optional — run the tests
 ## Installation
 
 ```bash
-git clone https://github.com/SimonsonM/dream-cycle
-cd dream-cycle
-bash setup.sh
+git clone https://github.com/SimonsonM/Agent_dream_cycle
+cd Agent_dream_cycle
+bash set_up.sh
 ```
 
-`setup.sh` installs dependencies, creates directories, and registers both cron jobs. That is the entire setup.
+`set_up.sh` installs dependencies, creates directories, and registers both cron jobs. That is the entire setup.
 
 **Test a full run immediately:**
 

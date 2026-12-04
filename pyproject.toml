@@ -13,6 +13,7 @@ dependencies = [
     "requests>=2.28.0",
     "PyYAML>=6.0",
     "jsonschema>=4.0",
+    "python-dotenv>=1.0",
 ]
 license = {text = "MIT"}
 authors = [
@@ -43,6 +44,8 @@ dream-cycle-build = "build_job:main"
 dream-cycle-perf-log = "perf_log:main"
 
 [project.optional-dependencies]
+memory = ["chromadb>=0.4"]
+mcp = ["mcp>=1.0", "chromadb>=0.4"]
 dev = [
     "pytest>=7.0",
     "black",
