@@ -373,7 +373,7 @@ CHROMA_DIR = BASE_DIR / "chroma_db"
 
 # ── Models ────────────────────────────────────────────────────────────────────
 LOCAL_MODEL    = ""
-CLAUDE_MODEL   = os.getenv("DREAM_CYCLE_FRONTIER_MODEL", "claude-opus-4-7")
+CLAUDE_MODEL   = os.getenv("DREAM_CYCLE_FRONTIER_MODEL", "claude-sonnet-5-5")
 client         = anthropic.Anthropic()
 UCB1_C_DEFAULT = 1.4
 
